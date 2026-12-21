@@ -1,0 +1,47 @@
+# sudo docker compose -f compose_prod.yaml up --build -d
+
+services:
+  # db:
+  #   image: mysql:8
+  #   volumes:
+  #     - mysql_data:/var/lib/mysql
+  #   env_file:
+  #     - shop/.env
+
+  redis:
+    image: redis:7
+    volumes:
+      - drinkshop_redis_volume:/data
+
+  django-app:
+    build: .
+    # Set GUNICORN_WORKERS / GUNICORN_THREADS in shop/.env to tune for the server
+    # (workers: about 2 x CPU cores + 1). With threads > 1 gunicorn uses threaded workers.
+    command: >
+      sh -c 'exec gunicorn shop.wsgi:application
+      --bind 0.0.0.0:8000
+      --workers "$${GUNICORN_WORKERS:-3}"
+      --threads "$${GUNICORN_THREADS:-2}"
+      --access-logfile -'
+    ports:
+      - "8000:8000"
+    depends_on:
+      # - db
+      - redis
+    env_file:
+      - shop/.env
+
+  worker:
+    build: .
+    command: celery -A shop worker --loglevel=info
+    depends_on:
+      # - db
+      - redis
+    env_file:
+      - shop/.env
+
+volumes:
+  mysql_data:
+  drinkshop_redis_volume:
+    # fixed name, so Docker doesn't prefix it with the project name
+    name: drinkshop_redis_volume
