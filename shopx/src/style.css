@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   Design tokens — OpenMarket
+   Warm stone neutrals, near-black ink for primary actions,
+   cobalt for links and highlights, tangerine for warnings.
+------------------------------------------------------------------ */
+@theme {
+    --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-display: 'Bricolage Grotesque', 'Geist', ui-sans-serif, system-ui, sans-serif;
+
+    --color-brand-50: #eef2ff;
+    --color-brand-100: #dde5ff;
+    --color-brand-200: #bfcdff;
+    --color-brand-300: #93abff;
+    --color-brand-400: #5f80ff;
+    --color-brand-500: #3a5bff;
+    --color-brand-600: #2440f0;
+    --color-brand-700: #1c31cc;
+    --color-brand-800: #1d2ba3;
+    --color-brand-900: #1d2a80;
+    --color-brand-950: #13194a;
+
+    --color-accent-50: #fff6ed;
+    --color-accent-100: #ffead3;
+    --color-accent-300: #ffb877;
+    --color-accent-400: #ff9640;
+    --color-accent-500: #f97316;
+    --color-accent-600: #dd5a06;
+
+    --color-ink: #141310;
+    --color-ink-soft: #57534e;
+    --color-ink-faint: #a8a29e;
+    --color-canvas: #f4f2ee;
+    --color-line: #e6e3dc;
+
+    --shadow-soft: 0 1px 2px rgb(20 19 16 / 0.05);
+    --shadow-card: 0 1px 2px rgb(20 19 16 / 0.04), 0 8px 24px -14px rgb(20 19 16 / 0.14);
+    --shadow-lift: 0 2px 4px rgb(20 19 16 / 0.04), 0 18px 40px -18px rgb(20 19 16 / 0.22);
+    --shadow-ring: 0 0 0 4px rgb(58 91 255 / 0.16);
+
+    --radius-card: 20px;
+
+    --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.45; }
+}
+
+/* ------------------------------------------------------------------
+   Base
+------------------------------------------------------------------ */
+@layer base {
+    * {
+        border-color: var(--color-line);
+    }
+
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+        font-family: var(--font-sans);
+        background-color: var(--color-canvas);
+        color: var(--color-ink);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        letter-spacing: -0.006em;
+    }
+
+    h1, h2, h3, h4 {
+        letter-spacing: -0.022em;
+        text-wrap: balance;
+    }
+
+    /* page and section headings use the display face; small labels stay in Geist */
+    h1, h2 {
+        font-family: var(--font-display);
+        letter-spacing: -0.03em;
+    }
+
+    ::selection {
+        background-color: var(--color-brand-200);
+        color: var(--color-brand-950);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-brand-500);
+        outline-offset: 2px;
+    }
+
+    /* Inputs manage their own focus affordance */
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+        outline: none;
+    }
+}
+
+/* ------------------------------------------------------------------
+   Shared component classes
+------------------------------------------------------------------ */
+@layer components {
+    .card {
+        background-color: #fff;
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-soft);
+    }
+
+    .skeleton {
+        background-image: linear-gradient(
+            90deg,
+            var(--color-line) 0%,
+            #f3f3f6 40%,
+            var(--color-line) 80%
+        );
+        background-size: 300% 100%;
+        border-radius: 8px;
+        animation: skeleton-slide 1.4s ease-in-out infinite;
+    }
+
+    @keyframes skeleton-slide {
+        0%   { background-position: 120% 0; }
+        100% { background-position: -40% 0; }
+    }
+
+    /* Thin, unobtrusive scrollbars */
+    .scroll-slim {
+        scrollbar-width: thin;
+        scrollbar-color: var(--color-ink-faint) transparent;
+    }
+
+    .scroll-slim::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    .scroll-slim::-webkit-scrollbar-thumb {
+        background-color: #d4d4d8;
+        border-radius: 99px;
+    }
+
+    .scroll-slim::-webkit-scrollbar-track {
+        background: transparent;
+    }
+}

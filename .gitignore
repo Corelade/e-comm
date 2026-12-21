@@ -1,0 +1,16 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+db.sqlite3
+
+# Secrets
+.env
+.env.*
+
+# Node
+node_modules/
+
+# macOS / editor
+.DS_Store
+.vscode/

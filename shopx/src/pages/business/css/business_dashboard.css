@@ -1,0 +1,9 @@
+/* Dashboard surfaces are built from the shared `.card` class in style.css.
+   `.box` is kept for any markup that still references it. */
+.box {
+    background-color: #ffffff;
+    border: 1px solid var(--color-line, #e8e8ed);
+    border-radius: 14px;
+    padding: 16px;
+    height: 100%;
+}

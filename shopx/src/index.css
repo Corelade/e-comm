@@ -1,0 +1,39 @@
+/* Legacy helper classes kept so existing markup keeps working.
+   The source of truth for the palette is the @theme block in style.css. */
+:root {
+    --color-primary-blue: #2440f0;
+    --color-secondary-green: #10b981;
+    --color-accent-orange: #f97316;
+    --color-light-gray: #f7f7f9;
+    --color-dark-gray: #52525b;
+    --color-white: #ffffff;
+    --color-red: #ef4444;
+
+    --primary-font: 'Geist', ui-sans-serif, system-ui, sans-serif;
+}
+
+#root {
+    width: 100%;
+    min-height: 100dvh;
+    isolation: isolate;
+}
+
+.text-dark-gray {
+    color: var(--color-dark-gray);
+}
+
+.light-gray {
+    background-color: var(--color-light-gray);
+}
+
+.white {
+    background-color: var(--color-white);
+}
+
+.text-blue {
+    color: var(--color-primary-blue);
+}
+
+.secondary-green-bg {
+    background-color: var(--color-secondary-green);
+}

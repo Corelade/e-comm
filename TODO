@@ -1,0 +1,35 @@
+### MultiShop App - ShopCom
+Shop for different businesses that will have different stores and can sell different items 
+
+## Home Page
+- Show all available items 
+    - Maybe first 50, should be paginated
+    - Should have sign in / sign up
+
+## Sign in / Sign Up
+    -  Customer Sign up
+    -  Business Sign up
+
+## Customer Page
+- Customer Profile
+    - Customers can buy items
+    - They can review items / businesses
+
+## Business Page
+- Business Profile
+    - Add item to store
+    - View inventory
+    - View interactions / statistics
+
+
+| Django CBV   | DRF equivalent    |
+| ------------ | ----------------- |
+| `View`       | `APIView`         |
+| `ListView`   | `ListAPIView`     |
+| `DetailView` | `RetrieveAPIView` |
+| `CreateView` | `CreateAPIView`   |
+| `UpdateView` | `UpdateAPIView`   |
+| `DeleteView` | `DestroyAPIView`  |
+
+## Coming up
+- Updates for productitem can only be done on name, price, quantit
