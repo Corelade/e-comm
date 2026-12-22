@@ -1,0 +1,62 @@
+# Deploys the Django backend to the AWS server on every push to main.
+#
+# It SSHes into the server, pulls the new commits into the repo already cloned there,
+# and rebuilds/restarts the containers from shop/compose_prod.yaml.
+#
+# Repository secrets it needs (GitHub: Settings > Secrets and variables > Actions):
+#   SSH_HOST         server address, e.g. drinkshop-api.kolad3.xyz or its public IP
+#   SSH_USER         login user, e.g. ubuntu
+#   SSH_PRIVATE_KEY  private key whose public half is in the server's ~/.ssh/authorized_keys
+#   SSH_KNOWN_HOSTS  output of `ssh-keyscan <host>`, so the server's identity is checked
+#   DEPLOY_PATH      folder of the repo on the server, e.g. /home/ubuntu/drinkshop
+
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+    # only redeploy when the backend (or this workflow) changes, not for frontend-only pushes
+    paths:
+      - "shop/**"
+      - ".github/workflows/deploy.yml"
+  # lets you run it by hand from the Actions tab
+  workflow_dispatch:
+
+# never run two deploys at once; a newer push waits for the running one to finish
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Set up SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Pull and restart on the server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" bash -s -- "$DEPLOY_PATH" <<'EOF'
+            set -euo pipefail
+            cd "$1"
+            # --ff-only refuses to merge if the server's copy was edited, instead of guessing
+            git pull --ff-only origin main
+            cd shop
+            sudo docker compose -f compose_prod.yaml up --build -d
+            # apply any new database migrations
+            sudo docker compose -f compose_prod.yaml exec -T django-app python manage.py migrate --noinput
+            # clear out the old images each rebuild leaves behind
+            sudo docker image prune -f
+          EOF
+
+          
