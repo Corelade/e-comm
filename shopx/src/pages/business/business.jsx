@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom"
 import BusinessLayout from "./business_layout";
+import { useStoreData } from "./store_cache";
+import { RefreshButton, StoreCacheProvider } from "./store_cache_ui";
 import Dashboard, { Panel, PanelEmpty } from "./pages/dashboard";
 import Products from "./pages/products";
 import Orders from "./pages/orders";
@@ -13,53 +15,37 @@ import './css/business_dashboard.css'
 const SEARCHABLE = ['products', 'orders', 'customers'];
 
 export default function BusinessPage() {
-    const [loading, setLoading] = useState(true)
-    const [business, setBusiness] = useState(null)
-    const [products, setProducts] = useState([])
-    const [error, setError] = useState(null)
-    const [search, setSearch] = useState('')
+    const { storeName } = useParams();
+    // keyed so switching to another store starts with an empty cache
+    return (
+        <StoreCacheProvider key={storeName} storeName={storeName}>
+            <StorePage />
+        </StoreCacheProvider>
+    )
+}
+
+function StorePage() {
     const { storeName, pageName } = useParams();
+    // the search box belongs to one tab: moving to another tab starts it empty
+    const [typed, setTyped] = useState({ page: pageName, text: '' })
+    const search = typed.page === pageName ? typed.text : ''
+    const setSearch = (text) => setTyped({ page: pageName, text })
     const navigate = useNavigate()
 
-    const getBusinessPage = useCallback(async () => {
-        setLoading(true)
-        setError(null)
-        try {
-            const url = `${import.meta.env.VITE_API_URL}admin_store/${storeName}`;
-            const token = localStorage.getItem('authToken')
-            const response = await fetch(url, {
-                method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'AUTHORIZATION': `Token ${token}`
-                }
-            })
-            const data = await response.json()
-            if (response.ok) {
-                setBusiness(data)
-                setProducts(data.products ?? [])
-            } else {
-                if (response.status === 403) {
-                    navigate('/')
-                    return
-                }
-                setError('We could not load this store.')
-            }
-        } catch (err) {
-            console.log(err)
-            setError('Could not reach the server.')
-        } finally {
-            setLoading(false)
-        }
-    }, [storeName, navigate])
+    // only the dashboard and products tabs show the store's products, so only they refresh them
+    const store = useStoreData(`admin_store/${storeName}`, {
+        refreshable: pageName === 'dashboard' || pageName === 'products',
+    });
+    const business = store.data;
+    const products = business?.products ?? [];
+    const loading = store.loading;
+    const reloadStore = store.reload;
+    const error = store.status === 0 ? 'Could not reach the server.'
+        : store.error ? 'We could not load this store.' : null;
 
     useEffect(() => {
-        getBusinessPage()
-    }, [getBusinessPage])
-
-    useEffect(() => {
-        setSearch('')
-    }, [pageName])
+        if (store.status === 403) navigate('/')
+    }, [store.status, navigate])
 
     const searchable = SEARCHABLE.includes(pageName);
 
@@ -69,13 +55,14 @@ export default function BusinessPage() {
             subtitle={business?.business_name ? titleise(business.business_name) : storeName}
             search={search}
             onSearchChange={searchable ? setSearch : undefined}
+            actions={<RefreshButton />}
         >
             {error ? (
                 <div className="card border-red-200 bg-red-50 p-5" role="alert">
                     <p className="text-sm font-bold text-red-700">{error}</p>
                     <button
                         type="button"
-                        onClick={getBusinessPage}
+                        onClick={reloadStore}
                         className="mt-3 h-10 cursor-pointer rounded-xl border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 transition hover:bg-red-50"
                     >
                         Try again
@@ -88,7 +75,7 @@ export default function BusinessPage() {
                     products={products}
                     loading={loading}
                     query={search}
-                    onCreated={getBusinessPage}
+                    onCreated={reloadStore}
                 />
             ) : pageName === 'orders' ? (
                 <Orders query={search} />

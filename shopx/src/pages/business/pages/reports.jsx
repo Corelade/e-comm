@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { useApiGet } from "../../../lib/api";
 import { formatMoney, titleCase } from "../../../lib/format";
 import { StatCard, Panel, PanelEmpty } from "./dashboard";
 import RevenueChart from "../../../components/admin/revenue_chart";
 import { ErrorCard, Segmented } from "../../../components/admin/table";
 import { Skeleton } from "../../../components/loader/loader";
+import { useStoreData } from "../store_cache";
 
 const RANGES = [
     { value: 7, label: '7 days' },
@@ -16,7 +16,7 @@ const RANGES = [
 export default function Reports() {
     const { storeName } = useParams();
     const [days, setDays] = useState(30);
-    const { data: report, loading, error, reload } = useApiGet(`admin_store/${storeName}/reports?days=${days}`);
+    const { data: report, loading, error, reload } = useStoreData(`admin_store/${storeName}/reports?days=${days}`);
 
     if (error) return <ErrorCard message={error} onRetry={reload} />;
 

@@ -1,15 +1,15 @@
 import { Link, useParams } from "react-router-dom";
 import { formatDate, formatMoney, formatPrice, itemSummary, titleCase } from "../../../lib/format";
-import { useApiGet } from "../../../lib/api";
 import StoreAssistant from "../../../components/admin/store_assistant";
 import RevenueChart from "../../../components/admin/revenue_chart";
 import { Skeleton } from "../../../components/loader/loader";
+import { useStoreData } from "../store_cache";
 
 export default function Dashboard({ products = [] }) {
     const { storeName } = useParams();
     const live = products.filter((p) => !p.deleted);
-    const { data: report, loading: reportLoading } = useApiGet(`admin_store/${storeName}/reports?days=14`);
-    const { data: orders, loading: ordersLoading } = useApiGet(`admin_store/${storeName}/orders?page_size=5`);
+    const { data: report, loading: reportLoading } = useStoreData(`admin_store/${storeName}/reports?days=14`);
+    const { data: orders, loading: ordersLoading } = useStoreData(`admin_store/${storeName}/orders?page_size=5`);
     const recent = orders?.results ?? [];
     const processing = orders?.summary?.processing ?? 0;
 

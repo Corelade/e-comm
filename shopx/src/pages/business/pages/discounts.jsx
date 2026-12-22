@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { api, errorMessage, useApiGet } from "../../../lib/api";
+import { api, errorMessage } from "../../../lib/api";
 import { formatDate } from "../../../lib/format";
 import { Badge } from "./dashboard";
 import InputField from "../../../components/inputs/input";
@@ -8,6 +8,7 @@ import Button from "../../../components/buttons/button";
 import {
     TableCard, Table, TableLoading, TableEmpty, ErrorCard, rowClass, cellClass,
 } from "../../../components/admin/table";
+import { useStoreData } from "../store_cache";
 
 const COLUMNS = [
     { label: 'Code' },
@@ -19,7 +20,7 @@ const COLUMNS = [
 
 export default function Discounts() {
     const { storeName } = useParams();
-    const { data, loading, error, reload } = useApiGet(`admin_store/${storeName}/discounts`);
+    const { data, loading, error, reload } = useStoreData(`admin_store/${storeName}/discounts`);
     const [showForm, setShowForm] = useState(false);
     const [busy, setBusy] = useState(null);
     const [actionError, setActionError] = useState(null);

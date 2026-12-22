@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
-import { api, errorMessage, useApiGet, useDebounced } from "../../../lib/api";
+import { api, errorMessage, useDebounced } from "../../../lib/api";
 import { formatDate, formatMoney, itemSummary, titleCase } from "../../../lib/format";
 import { StatCard } from "./dashboard";
 import Button from "../../../components/buttons/button";
 import {
     TableCard, Table, TableLoading, TableEmpty, ErrorCard, Segmented, rowClass, cellClass,
 } from "../../../components/admin/table";
+import { useStoreCache, useStoreData } from "../store_cache";
 
 const ORDER_STATUSES = ['Processing', 'Shipped', 'Delivered'];
 
@@ -23,6 +24,7 @@ const COLUMNS = [
 
 export default function Orders({ query = '' }) {
     const { storeName } = useParams();
+    const cache = useStoreCache();
     const [filter, setFilter] = useState('all');
     const [overrides, setOverrides] = useState({});
     const [saveError, setSaveError] = useState(null);
@@ -37,7 +39,7 @@ export default function Orders({ query = '' }) {
     const params = new URLSearchParams({ page, page_size: PAGE_SIZE });
     if (filter !== 'all') params.set('status', filter);
     if (search) params.set('q', search);
-    const { data, loading, error, reload } = useApiGet(`admin_store/${storeName}/orders?${params}`);
+    const { data, loading, error, reload } = useStoreData(`admin_store/${storeName}/orders?${params}`);
 
     // Status changes are applied locally straight away and rolled back if the save fails.
     const rows = useMemo(
@@ -65,7 +67,11 @@ export default function Orders({ query = '' }) {
             method: 'PATCH',
             body: { status },
         });
-        if (!result.ok) {
+        if (result.ok) {
+            // cached order lists (other pages, filters, the dashboard) still have the old status:
+            // fetch them again next time they are shown. This page keeps the change through `overrides`.
+            cache.invalidate(`admin_store/${storeName}/orders`);
+        } else {
             setOverrides((o) => ({ ...o, [order.order_id]: order.status }));
             setSaveError(errorMessage(result, `Could not update order ${order.order_id}.`));
         }

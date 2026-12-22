@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { useParams } from "react-router-dom";
-import { useApiGet } from "../../../lib/api";
 import { formatDate, formatMoney, initialsOf, titleCase } from "../../../lib/format";
 import { StatCard, Badge } from "./dashboard";
 import {
     TableCard, Table, TableLoading, TableEmpty, ErrorCard, rowClass, cellClass,
 } from "../../../components/admin/table";
+import { useStoreData } from "../store_cache";
 
 const COLUMNS = [
     { label: 'Customer' },
@@ -17,7 +17,7 @@ const COLUMNS = [
 
 export default function Customers({ query = '' }) {
     const { storeName } = useParams();
-    const { data, loading, error, reload } = useApiGet(`admin_store/${storeName}/customers`);
+    const { data, loading, error, reload } = useStoreData(`admin_store/${storeName}/customers`);
     const customers = useMemo(() => data ?? [], [data]);
 
     const rows = useMemo(() => {
