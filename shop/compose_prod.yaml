@@ -23,13 +23,23 @@ services:
       --workers "$${GUNICORN_WORKERS:-3}"
       --threads "$${GUNICORN_THREADS:-2}"
       --access-logfile -'
-    ports:
-      - "8000:8000"
+    # only reachable by other containers (nginx), not from outside the server
+    expose:
+      - "8000"
     depends_on:
       # - db
       - redis
     env_file:
       - shop/.env
+
+  nginx:
+    image: nginx:stable
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - django-app
 
   worker:
     build: .
