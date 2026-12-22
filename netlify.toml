@@ -1,0 +1,19 @@
+# Netlify settings for the React frontend in shopx/.
+# The rest of the repo (Django backend, simulator) is not part of the Netlify site.
+
+[build]
+  base = "shopx"
+  command = "npm run build"
+  publish = "dist"  # relative to base, i.e. shopx/dist
+  # skip the build when a push changes nothing in shopx/ (e.g. backend-only commits)
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# React Router handles URLs in the browser: send every path to index.html, so refreshing
+# or opening a link like /account or /store/xyz/orders doesn't give Netlify's 404 page.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

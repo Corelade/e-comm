@@ -58,5 +58,3 @@ jobs:
             # clear out the old images each rebuild leaves behind
             sudo docker image prune -f
           EOF
-
-          
