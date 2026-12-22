@@ -154,7 +154,9 @@ USE_TZ = True
 STATIC_URL = "static/"
 
 # CORS_ALLOW_ALL_ORIGINS = True
-CORS_ALLOWED_ORIGINS = ["http://localhost:5173"]
+# comma separated full origins (scheme + host, no trailing slash),
+# e.g. CORS_ALLOWED_ORIGINS=https://shop.example.com,https://www.shop.example.com
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
 
 CORS_ALLOW_HEADERS = [
     # "reactkey",

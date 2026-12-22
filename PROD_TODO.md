@@ -15,7 +15,7 @@ Tick each one off as it is done.
 ## Django settings
 - [ ] `DEBUG=False` in the prod `.env`.
 - [ ] Set `ALLOWED_HOSTS` to the real domain(s): it is `[]` in `shop/settings.py`, which only works while `DEBUG` is on. Suggested: `ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])`.
-- [ ] Set `CORS_ALLOWED_ORIGINS` to the real frontend URL: it is `["http://localhost:5173"]` (the local Vite dev server).
+- [ ] Set `CORS_ALLOWED_ORIGINS` in the prod `.env` to the real frontend URL(s), e.g. `CORS_ALLOWED_ORIGINS=https://shop.example.com`. Unset, it defaults to `http://localhost:5173` (the local Vite dev server).
 - [ ] Use a new, strong `SECRET_KEY` for prod, different from the local one.
 
 ## Server / Docker
