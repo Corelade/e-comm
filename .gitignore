@@ -14,3 +14,4 @@ node_modules/
 # macOS / editor
 .DS_Store
 .vscode/
+commands
