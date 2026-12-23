@@ -4,6 +4,7 @@ import { api, errorMessage, useDebounced } from "../../../lib/api";
 import { formatDate, formatMoney, itemSummary, titleCase } from "../../../lib/format";
 import { StatCard } from "./dashboard";
 import Button from "../../../components/buttons/button";
+import Modal from "../../../components/admin/modal";
 import {
     TableCard, Table, TableLoading, TableEmpty, ErrorCard, Segmented, rowClass, cellClass,
 } from "../../../components/admin/table";
@@ -28,6 +29,7 @@ export default function Orders({ query = '' }) {
     const [filter, setFilter] = useState('all');
     const [overrides, setOverrides] = useState({});
     const [saveError, setSaveError] = useState(null);
+    const [openId, setOpenId] = useState(null);  // order_id shown in the detail popup
 
     // Filtering, search and paging run on the server. Changing a filter goes back to page 1.
     const search = useDebounced(query.trim());
@@ -46,6 +48,8 @@ export default function Orders({ query = '' }) {
         () => (data?.results ?? []).map((o) => ({ ...o, status: overrides[o.order_id] ?? o.status })),
         [data, overrides]
     );
+    // looked up from `rows` so a status change made in the popup shows there straight away
+    const openOrder = rows.find((o) => o.order_id === openId) ?? null;
     const total = data?.count ?? 0;
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -123,7 +127,19 @@ export default function Orders({ query = '' }) {
                 ) : (
                     <Table columns={COLUMNS} minWidth={760}>
                         {rows.map((o) => (
-                            <tr key={o.order_id} className={rowClass}>
+                            <tr
+                                key={o.order_id}
+                                className={`${rowClass} cursor-pointer`}
+                                onClick={() => setOpenId(o.order_id)}
+                                onKeyDown={(e) => {
+                                    if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                                        e.preventDefault();
+                                        setOpenId(o.order_id);
+                                    }
+                                }}
+                                tabIndex={0}
+                                aria-label={`View order ${o.order_id}`}
+                            >
                                 <td className={`${cellClass} font-mono text-xs font-semibold`}>{o.order_id}</td>
                                 <td className={cellClass}>
                                     <p className="font-medium">{titleCase(o.customer)}</p>
@@ -136,7 +152,8 @@ export default function Orders({ query = '' }) {
                                 </td>
                                 <td className={`${cellClass} whitespace-nowrap text-ink-soft`}>{formatDate(o.time_placed, true)}</td>
                                 <td className={`${cellClass} text-right font-semibold tabular-nums`}>{formatMoney(o.total)}</td>
-                                <td className={`${cellClass} text-right`}>
+                                {/* changing the status here shouldn't also open the order */}
+                                <td className={`${cellClass} text-right`} onClick={(e) => e.stopPropagation()}>
                                     <StatusSelect value={o.status} onChange={(s) => changeStatus(o, s)} />
                                 </td>
                             </tr>
@@ -157,6 +174,79 @@ export default function Orders({ query = '' }) {
                     </div>
                 )}
             </TableCard>
+
+            <Modal
+                open={openOrder !== null}
+                title={openOrder ? `Order ${openOrder.order_id}` : ''}
+                subtitle={openOrder ? `Placed ${formatDate(openOrder.time_placed, true)}` : ''}
+                onClose={() => setOpenId(null)}
+            >
+                {openOrder && (
+                    <OrderDetail order={openOrder} onStatusChange={(s) => changeStatus(openOrder, s)} />
+                )}
+            </Modal>
+        </div>
+    )
+}
+
+function OrderDetail({ order, onStatusChange }) {
+    const units = order.items.reduce((n, i) => n + i.quantity, 0);
+    return (
+        <div className="space-y-5 px-6 py-5">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                <div>
+                    <dt className="text-[11px] font-bold uppercase tracking-wider text-ink-faint">Customer</dt>
+                    <dd className="mt-1 font-medium">{titleCase(order.customer)}</dd>
+                    <dd className="text-xs text-ink-soft break-all">{order.email}</dd>
+                </div>
+                <div>
+                    <dt className="text-[11px] font-bold uppercase tracking-wider text-ink-faint">Status</dt>
+                    <dd className="mt-1">
+                        <StatusSelect value={order.status} onChange={onStatusChange} />
+                    </dd>
+                </div>
+                {order.discount_code && (
+                    <div>
+                        <dt className="text-[11px] font-bold uppercase tracking-wider text-ink-faint">Discount code</dt>
+                        <dd className="mt-1 font-mono text-xs font-semibold">{order.discount_code}</dd>
+                    </div>
+                )}
+            </dl>
+
+            <div className="overflow-hidden rounded-2xl border border-line">
+                <table className="w-full text-sm">
+                    <thead className="bg-zinc-50 text-[11px] font-bold uppercase tracking-wider text-ink-faint">
+                        <tr>
+                            <th className="px-4 py-2.5 text-left">Product</th>
+                            <th className="px-4 py-2.5 text-right">Qty</th>
+                            <th className="px-4 py-2.5 text-right">Price</th>
+                            <th className="px-4 py-2.5 text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {order.items.map((i) => (
+                            <tr key={i.product_id} className="border-t border-line">
+                                <td className="px-4 py-3 font-medium">{titleCase(i.product)}</td>
+                                <td className="px-4 py-3 text-right tabular-nums">{i.quantity}</td>
+                                <td className="px-4 py-3 text-right tabular-nums text-ink-soft">{formatMoney(i.price)}</td>
+                                <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatMoney(i.quantity * i.price)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                    <tfoot>
+                        <tr className="border-t border-line bg-zinc-50">
+                            <td className="px-4 py-3 text-xs text-ink-soft" colSpan={3}>
+                                {units} {units === 1 ? 'item' : 'items'} from your store
+                            </td>
+                            <td className="px-4 py-3 text-right font-bold tabular-nums">{formatMoney(order.total)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            {order.discount_code && (
+                <p className="text-xs text-ink-faint">Prices shown are what the customer paid, after the discount.</p>
+            )}
         </div>
     )
 }

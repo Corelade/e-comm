@@ -16,15 +16,20 @@ export default function Register() {
     });
     const [disabled, setDisabled] = useState(true);
     const [checked, setChecked] = useState(false);
-    const [errMessage, setErrorMessage] = useState(null);
+    // { field, message } from the server; field is null for errors that belong to no single input
+    const [serverError, setServerError] = useState(null);
     const [passwordMismatch, setPasswordMismatch] = useState(null);
 
     const handleTextChange = (e, type) => {
         const val = e.target.value;
+        // editing the field the server complained about clears that complaint
+        if (serverError?.field === type) setServerError(null);
         setCredentials(
             { ...credentials, [type]: val }
         )
     }
+
+    const fieldError = (field) => serverError?.field === field ? serverError.message : null;
 
     const handleCheck = (e) => {
         setChecked(e.target.checked);
@@ -32,7 +37,7 @@ export default function Register() {
 
     const handleRegister = async () => {
         setLoading(true);
-        setErrorMessage(null);
+        setServerError(null);
         const url = `${import.meta.env.VITE_API_URL}auth/register/`;
         try {
             const response = await fetch(url, {
@@ -49,11 +54,11 @@ export default function Register() {
                 }
             } else {
                 console.log('error', data)
-                setErrorMessage(data['message'])
+                setServerError({ field: data['field'] ?? null, message: data['message'] })
             }
         } catch (err) {
             console.log('register error', err)
-            setErrorMessage('Could not reach the server. Please try again.')
+            setServerError({ field: null, message: 'Could not reach the server. Please try again.' })
         } finally {
             setLoading(false)
         }
@@ -90,6 +95,7 @@ export default function Register() {
                         loading={loading}
                         value={credentials.firstname}
                         onChange={(e) => handleTextChange(e, 'firstname')}
+                        error={fieldError('firstname')}
                         className="w-full"
                     />
                     <InputField
@@ -100,6 +106,7 @@ export default function Register() {
                         loading={loading}
                         value={credentials.lastname}
                         onChange={(e) => handleTextChange(e, 'lastname')}
+                        error={fieldError('lastname')}
                         className="w-full"
                     />
                 </div>
@@ -112,7 +119,7 @@ export default function Register() {
                     loading={loading}
                     value={credentials.email}
                     onChange={(e) => handleTextChange(e, 'email')}
-                    error={errMessage}
+                    error={fieldError('email')}
                 />
 
                 <InputField
@@ -123,6 +130,8 @@ export default function Register() {
                     loading={loading}
                     value={credentials.password}
                     onChange={(e) => handleTextChange(e, 'password')}
+                    error={fieldError('password')}
+                    hint="8+ characters with an uppercase letter, a lowercase letter and a number"
                 />
 
                 <InputField
@@ -133,7 +142,7 @@ export default function Register() {
                     loading={loading}
                     value={credentials.confirm_password}
                     onChange={(e) => handleTextChange(e, 'confirm_password')}
-                    error={passwordMismatch}
+                    error={passwordMismatch || fieldError('confirm_password')}
                 />
 
                 <label className="my-5 flex cursor-pointer flex-row items-start gap-2.5">
@@ -150,6 +159,10 @@ export default function Register() {
                         <Link to="/" className="font-semibold text-brand-600 hover:text-brand-700">Privacy Policy</Link>.
                     </span>
                 </label>
+
+                {serverError && !serverError.field ? (
+                    <p className="mb-3 text-center text-xs font-medium text-red-600">{serverError.message}</p>
+                ) : null}
 
                 <Button
                     text="Create account"
