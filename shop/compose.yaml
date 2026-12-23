@@ -112,7 +112,7 @@ services:
       - db
       - redis
     environment:
-      - DB_HOST=db
+      - DATABASE_HOST=db
       - DB_PORT=3306
       - REDIS_HOST=redis
     env_file:

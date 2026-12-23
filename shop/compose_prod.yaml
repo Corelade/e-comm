@@ -45,6 +45,11 @@ services:
         condition: service_started
     env_file:
       - shop/.env
+    # override shop/.env, whose DATABASE_HOST=127.0.0.1 is for running Django on the host:
+    # inside a container 127.0.0.1 is the container itself, so reach MySQL by its service name
+    environment:
+      - DATABASE_HOST=db
+      - DB_PORT=3306
 
   nginx:
     image: nginx:alpine
@@ -76,6 +81,11 @@ services:
         condition: service_started
     env_file:
       - shop/.env
+    # override shop/.env, whose DATABASE_HOST=127.0.0.1 is for running Django on the host:
+    # inside a container 127.0.0.1 is the container itself, so reach MySQL by its service name
+    environment:
+      - DATABASE_HOST=db
+      - DB_PORT=3306
 
 volumes:
   mysql_data:
