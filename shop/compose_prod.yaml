@@ -1,12 +1,24 @@
 # sudo docker compose -f compose_prod.yaml up --build -d
 
 services:
-  # db:
-  #   image: mysql:8
-  #   volumes:
-  #     - mysql_data:/var/lib/mysql
-  #   env_file:
-  #     - shop/.env
+  db:
+    # pinned so an image update can't change the MySQL version under the data
+    image: mysql:8.4
+    restart: unless-stopped
+    volumes:
+      - mysql_data:/var/lib/mysql
+    # only the server itself can reach this port (for MySQL Workbench over an SSH tunnel);
+    # never change it to "3306:3306", which would put the database on the internet
+    ports:
+      - "127.0.0.1:3306:3306"
+    env_file:
+      - shop/.env
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   redis:
     image: redis:7
@@ -27,8 +39,10 @@ services:
     expose:
       - "8000"
     depends_on:
-      # - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
     env_file:
       - shop/.env
 
@@ -56,13 +70,18 @@ services:
     build: .
     command: celery -A shop worker --loglevel=info
     depends_on:
-      # - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
     env_file:
       - shop/.env
 
 volumes:
   mysql_data:
+    # fixed name, so Docker doesn't prefix it with the project name.
+    # This volume IS the database: never run `docker compose down -v` on the server.
+    name: drinkshop_mysql_data
   drinkshop_redis_volume:
     # fixed name, so Docker doesn't prefix it with the project name
     name: drinkshop_redis_volume
