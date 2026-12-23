@@ -77,10 +77,10 @@ class RegisterView(CreateAPIView):
     def post(self, request):
         try:
             data = request.data
-            is_valid_data, message = is_valid_text(**data)
+            is_valid_data, message, field = is_valid_text(**data)
             if not is_valid_data:
                 return Response(
-                    {"success": False, "message": message},
+                    {"success": False, "message": message, "field": field},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -92,11 +92,12 @@ class RegisterView(CreateAPIView):
 
             if password != confirm_password:
                 return Response(
-                    {"success": False, "message": "Passwords do not Match"},
+                    {"success": False, "message": "Passwords do not Match", "field": "confirm_password"},
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
 
             if User.objects.filter(email=email).exists():
-                data = {"success": False, "message": "Email already exists"}
+                data = {"success": False, "message": "Email already exists", "field": "email"}
                 return Response(data, status=status.HTTP_400_BAD_REQUEST)
 
             # user = None

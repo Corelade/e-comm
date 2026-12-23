@@ -74,6 +74,7 @@ services:
       - redis
     environment:
       - DATABASE_HOST=db
+      - DB_PORT=3306
       - REDIS_HOST=redis
       # django-app is the name the simulator uses to reach this container
       - ALLOWED_HOSTS=localhost,127.0.0.1,django-app
@@ -111,7 +112,8 @@ services:
       - db
       - redis
     environment:
-      - DATABASE_HOST=db
+      - DB_HOST=db
+      - DB_PORT=3306
       - REDIS_HOST=redis
     env_file:
       - shop/.env

@@ -88,7 +88,7 @@ class BusinessOrderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Orders
-        fields = ["order_id", "time_placed", "status", "customer", "email", "items", "total"]
+        fields = ["order_id", "time_placed", "status", "discount_code", "customer", "email", "items", "total"]
 
     # `business_items` is prefetched by the view, filtered to the store
     def get_items(self, obj):

@@ -13,32 +13,33 @@ def is_valid_text(**kwargs):
 
     Normal Text
     - contains just alphanumeric characters
+
+    Returns (is_valid, message, field): field names the input that failed, or None
     """
     normal_regex = r"^[a-zA-Z\S]+$"
     password_regex = (
         r"^(?=.*[A-Z])"
         r"(?=.*[a-z])"
         r"(?=.*\d)"
-        r"(?=.*[@!$\.])"
-        r"[A-Za-z\d@!$\.#]{8,}$"
+        r"\S{8,}$"  # 8+ characters, no spaces; symbols allowed but not required
     )
     for key, text in kwargs.items():
         text = text.strip()
         if (key == "password") or (key == "confirm_password"):
             if not re.search(password_regex, text):
-                return False, "Password requirements not met"
+                return False, "Password requirements not met", key
 
         if key == "email":
             try:
                 validate_email(text)
             except ValidationError:
-                return False, "Invalid Email Address"
+                return False, "Invalid Email Address", key
 
         else:
             if not re.search(normal_regex, text):
-                return False, f"{key} is Not Valid"
+                return False, f"{key} is Not Valid", key
 
-    return True, ""
+    return True, "", None
 
 
 def generate_order_id(n: int = 12):
