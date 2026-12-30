@@ -56,7 +56,7 @@ from shopapp.serializers.discounts.discount_serializer import DiscountSerializer
 from shopapp.reports import build_report, build_customers, REVENUE
 from shopapp.ai import ask_store_assistant
 from django.conf import settings
-from django.db.models import Prefetch, Q, Sum, Min, Count
+from django.db.models import Q, Sum, Min, Count
 from shopapp.pagination import StandardPagination
 import openai
 import sentry_sdk
@@ -640,7 +640,8 @@ class PlaceOrderView(generics.CreateAPIView):
 
         products = []
         prices = {}
-        total_amount = 0
+        stores = {}  # business id -> business
+        store_amounts = {}  # business id -> what the buyer pays that store
         discount = self.discount
 
         forbidden_ids = []
@@ -658,19 +659,31 @@ class PlaceOrderView(generics.CreateAPIView):
             if discount and product.business_id == discount.business_id:
                 price = round(price * (100 - discount.percent) / 100, 2)
             prices[product.id] = price
-            total_amount += item["quantity"] * price
+            # prices are still floats; add up exact Decimals, as these amounts move between balances
+            stores[product.business_id] = product.business
+            store_amounts[product.business_id] = (
+                store_amounts.get(product.business_id, 0) + item["quantity"] * Decimal(str(price))
+            )
 
         if not products:
             return (False, None, forbidden_ids)
 
-        # prices are still floats; convert the total to an exact 2dp Decimal for the balance
-        total_charge = Decimal(str(total_amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        total_charge = sum(store_amounts.values())
         self.attempt.update(amount=total_charge, prices=prices)
 
         for _ in range(10):
             try:
                 with transaction.atomic():
-                    user = User.objects.select_for_update().get(pk=self.request.user.pk)
+                    # lock the buyer and every seller in one query; pk order keeps concurrent
+                    # orders (e.g. two sellers buying from each other) from deadlocking
+                    owner_ids = [business.owner_id for business in stores.values()]
+                    accounts = {
+                        u.pk: u
+                        for u in User.objects.select_for_update()
+                        .filter(pk__in=[self.request.user.pk, *owner_ids])
+                        .order_by("pk")
+                    }
+                    user = accounts[self.request.user.pk]
 
                     if user.account_balance < total_charge:
                         raise serializers.ValidationError(
@@ -680,12 +693,23 @@ class PlaceOrderView(generics.CreateAPIView):
                     order = Orders.objects.create(
                         order_id=generate_order_id(),
                         user=user,
-                        amount=round(total_amount, 2),
+                        amount=float(total_charge),
                         discount_code=discount.code if discount else "",
                     )
 
                     user.account_balance -= total_charge
                     user.save(update_fields=["account_balance"])
+
+                    # split the order by store and pay each seller for their part
+                    store_orders = {}
+                    for business_id, business in stores.items():
+                        amount = store_amounts[business_id]
+                        store_orders[business_id] = StoreOrder.objects.create(
+                            order=order, business=business, amount=amount
+                        )
+                        seller = accounts[business.owner_id]
+                        seller.account_balance += amount
+                        seller.save(update_fields=["account_balance"])
 
                     # lock every product in one query; pk order keeps concurrent orders from deadlocking
                     locked = {
@@ -711,6 +735,7 @@ class PlaceOrderView(generics.CreateAPIView):
                         new_items.append(
                             OrderItems(
                                 order=order,
+                                store_order=store_orders[product.business_id],
                                 product=product,
                                 quantity=item["quantity"],
                                 price=prices[product.id],
@@ -738,7 +763,7 @@ class MyOrdersView(generics.ListAPIView):
     def get_queryset(self):
         return (
             Orders.objects.filter(user=self.request.user)
-            .prefetch_related("orderitems_set__product__business")
+            .prefetch_related("orderitems_set__product__business", "store_orders__business")
             .order_by("-time_placed")
         )
 
@@ -752,7 +777,7 @@ class MyOrderDetailView(generics.RetrieveAPIView):
 
     def get_queryset(self):
         return Orders.objects.filter(user=self.request.user).prefetch_related(
-            "orderitems_set__product__business"
+            "orderitems_set__product__business", "store_orders__business"
         )
 
 
@@ -826,11 +851,7 @@ class BusinessOrdersView(BusinessMixin, generics.ListAPIView):
     pagination_class = StandardPagination
 
     def get_queryset(self):
-        business = self.get_business()
-        business_items = OrderItems.objects.filter(
-            product__business=business
-        ).select_related("product__business")
-        orders = Orders.objects.filter(orderitems__product__business=business)
+        orders = StoreOrder.objects.filter(business=self.get_business())
 
         status_filter = self.request.query_params.get("status")
         if status_filter:
@@ -838,32 +859,23 @@ class BusinessOrdersView(BusinessMixin, generics.ListAPIView):
         q = self.request.query_params.get("q", "").strip()
         if q:
             orders = orders.filter(
-                Q(order_id__icontains=q)
-                | Q(user__username__icontains=q)
-                | Q(user__email__icontains=q)
-                | Q(
-                    orderitems__product__business=business,
-                    orderitems__product__name__icontains=q,
-                )
+                Q(order__order_id__icontains=q)
+                | Q(order__user__username__icontains=q)
+                | Q(order__user__email__icontains=q)
+                | Q(items__product__name__icontains=q)
             )
 
         return (
             orders.distinct()
-            .select_related("user")
-            .prefetch_related(
-                Prefetch(
-                    "orderitems_set", queryset=business_items, to_attr="business_items"
-                )
-            )
-            .order_by("-time_placed")
+            .select_related("order__user")
+            .prefetch_related("items__product__business")
+            .order_by("-order__time_placed")
         )
 
     def get_summary(self):
         business = self.get_business()
         items = OrderItems.objects.filter(product__business=business)
-        orders = Orders.objects.filter(
-            orderitems__product__business=business
-        ).distinct()
+        orders = StoreOrder.objects.filter(business=business)
         summary = {
             "orders": orders.count(),
             "revenue": round(items.aggregate(total=REVENUE)["total"] or 0, 2),
@@ -881,12 +893,12 @@ class BusinessOrdersView(BusinessMixin, generics.ListAPIView):
 class BusinessOrderStatusView(BusinessMixin, generics.UpdateAPIView):
     permission_classes = [permissions.IsAuthenticated, IsBusinessOwner]
     serializer_class = OrderStatusSerializer
-    lookup_field = "order_id"
+    lookup_field = "order__order_id"
+    lookup_url_kwarg = "order_id"
 
     def get_queryset(self):
-        return Orders.objects.filter(
-            orderitems__product__business=self.get_business()
-        ).distinct()
+        "Only this store's part of the order; other stores' parts keep their own status"
+        return StoreOrder.objects.filter(business=self.get_business()).select_related("order")
 
 
 class BusinessCustomersView(BusinessMixin, APIView):

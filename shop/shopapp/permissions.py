@@ -1,5 +1,5 @@
 from rest_framework.permissions import BasePermission
-from .models import Business, ProductItem, Discount, Orders
+from .models import Business, ProductItem, Discount, StoreOrder
 # import logging
 
 # logging.basicConfig(level=logging.INFO)
@@ -20,6 +20,6 @@ class IsBusinessOwner(BasePermission):
             return obj.business.owner == request.user
         elif isinstance(obj, Discount):
             return obj.business.owner == request.user
-        elif isinstance(obj, Orders):
-            return obj.orderitems_set.filter(product__business__owner=request.user).exists()
+        elif isinstance(obj, StoreOrder):
+            return obj.business.owner == request.user
         return False

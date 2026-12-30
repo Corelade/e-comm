@@ -1,9 +1,10 @@
 import unittest.mock
+from decimal import Decimal
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
-from shopapp.models import Business, ProductItem, Orders, OrderItems, Discount, Review
+from shopapp.models import Business, ProductItem, Orders, OrderItems, StoreOrder, Discount, Review
 from shopapp.tests.test_business import BaseTestClass
 
 
@@ -94,6 +95,102 @@ class CheckoutTest(StoreTestClass):
         self.assertEqual(self.kolade_client.get(url).status_code, status.HTTP_404_NOT_FOUND)
 
 
+class StoreOrderTest(StoreTestClass):
+    "motun buys from two stores in one order: kolade's and kunle's"
+
+    def setUp(self):
+        super().setUp()
+        self.other = Business.objects.create(owner=self.kunle, business_name="Other")
+        self.fanta = ProductItem.objects.create(business=self.other, name="fanta", price=70, quantity=5)
+        self.kunle_client.force_authenticate(self.kunle)
+        self.items = [
+            {"id": self.pepsi.id, "quantity": 2},
+            {"id": self.coke.id, "quantity": 1},
+            {"id": self.fanta.id, "quantity": 1},
+        ]
+
+    def balances(self):
+        users = [self.motun, self.kolade, self.kunle]
+        for user in users:
+            user.refresh_from_db()
+        return [user.account_balance for user in users]
+
+    def set_status(self, client, business, new_status):
+        url = reverse("business-order-status", kwargs={
+            "business_name": business.business_name, "order_id": Orders.objects.get().order_id,
+        })
+        return client.patch(url, data={"status": new_status})
+
+    def test_order_is_split_and_sellers_credited(self):
+        self.assertEqual(self.place_order(self.items).status_code, status.HTTP_201_CREATED)
+
+        parts = {p.business_id: p for p in StoreOrder.objects.all()}
+        self.assertEqual(len(parts), 2)
+        self.assertEqual(parts[self.business.id].amount, 250)
+        self.assertEqual(parts[self.other.id].amount, 70)
+        self.assertEqual(parts[self.business.id].items.count(), 2)
+        self.assertEqual(parts[self.other.id].items.get().product, self.fanta)
+        self.assertEqual(self.balances(), [10000 - 320, 250, 70])
+
+    def test_seller_credited_the_discounted_price(self):
+        ProductItem.objects.filter(pk=self.pepsi.pk).update(price=99)
+        Discount.objects.create(business=self.business, code="SAVE15", percent=15)
+        self.place_order([{"id": self.pepsi.id, "quantity": 3}, {"id": self.fanta.id, "quantity": 1}], discount="SAVE15")
+        credited = Decimal("252.45")  # 3 x 84.15
+        self.assertEqual(self.balances(), [10000 - 70 - credited, credited, 70])
+
+    def test_nobody_credited_when_checkout_fails(self):
+        self.items[2]["quantity"] = 6  # kunle only has 5
+        self.assertEqual(self.place_order(self.items).status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.balances(), [10000, 0, 0])
+        self.assertFalse(StoreOrder.objects.exists())
+
+    def test_own_items_are_not_paid_for(self):
+        response = self.kolade_client.post(reverse("place-order"), data=[{"id": self.pepsi.id, "quantity": 1}], format="json")
+        self.assertEqual(response.status_code, status.HTTP_406_NOT_ACCEPTABLE)
+        self.assertEqual(self.balances(), [10000, 0, 0])
+
+    def test_status_is_per_store(self):
+        self.place_order(self.items)
+        self.assertEqual(self.set_status(self.kolade_client, self.business, "Shipped").status_code, status.HTTP_200_OK)
+
+        def seen_by(client, business):
+            url = reverse("business-orders", kwargs={"business_name": business.business_name})
+            return client.get(url).json()
+
+        self.assertEqual(seen_by(self.kolade_client, self.business)["results"][0]["status"], "Shipped")
+        other = seen_by(self.kunle_client, self.other)
+        self.assertEqual(other["results"][0]["status"], "Processing")
+        self.assertEqual((other["results"][0]["total"], len(other["results"][0]["items"])), (70, 1))
+        self.assertEqual((other["summary"]["processing"], other["summary"]["shipped"]), (1, 0))
+
+        data = self.motun_client.get(reverse("my-orders")).json()["results"][0]
+        self.assertEqual(data["status"], "Partially shipped")
+        self.assertCountEqual(data["stores"], [
+            {"business": self.name, "status": "Shipped"}, {"business": "Other", "status": "Processing"},
+        ])
+
+    def test_overall_status(self):
+        self.place_order(self.items)
+        steps = [
+            (self.kolade_client, self.business, "Delivered", "Partially shipped"),
+            (self.kunle_client, self.other, "Shipped", "Shipped"),
+            (self.kunle_client, self.other, "Delivered", "Delivered"),
+            (self.kunle_client, self.other, "Processing", "Partially shipped"),
+            (self.kolade_client, self.business, "Processing", "Processing"),
+        ]
+        for client, business, new_status, overall in steps:
+            self.assertEqual(self.set_status(client, business, new_status).status_code, status.HTTP_200_OK)
+            self.assertEqual(Orders.objects.get().status, overall)
+
+    def test_stores_cannot_touch_each_others_part(self):
+        self.place_order(self.items)
+        self.assertEqual(self.set_status(self.kolade_client, self.other, "Shipped").status_code, status.HTTP_403_FORBIDDEN)
+        # the overall status is worked out, not something a store can choose
+        response = self.set_status(self.kolade_client, self.business, "Partially shipped")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
 class BusinessOrdersTest(StoreTestClass):
     def setUp(self):
         super().setUp()
@@ -118,7 +215,7 @@ class BusinessOrdersTest(StoreTestClass):
         self.assertEqual((data["count"], len(data["results"])), (4, 2))
         self.assertIsNotNone(data["next"])
 
-        Orders.objects.filter(pk=self.order.pk).update(status="Shipped")
+        StoreOrder.objects.filter(order=self.order).update(status="Shipped")
         data = self.kolade_client.get(url + "?status=Shipped").json()
         self.assertEqual([o["order_id"] for o in data["results"]], [self.order.order_id])
         self.assertEqual(data["summary"]["orders"], 4)  # summary ignores filters
