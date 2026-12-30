@@ -58,6 +58,7 @@ export function itemSummary(items = []) {
 /** Badge colours for an order's status, shared by the order list and order page. */
 export const STATUS_TONES = {
     Processing: 'bg-accent-50 text-accent-600',
+    'Partially shipped': 'bg-brand-50 text-brand-700',
     Shipped: 'bg-brand-50 text-brand-700',
     Delivered: 'bg-emerald-50 text-emerald-700',
 };

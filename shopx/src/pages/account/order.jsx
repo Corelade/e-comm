@@ -47,7 +47,8 @@ export default function OrderPage() {
 
 function OrderDetails({ order }) {
     const units = order.items.reduce((sum, i) => sum + i.quantity, 0);
-    const stores = new Set(order.items.map((i) => i.business)).size;
+    const stores = order.stores.length;
+    const storeStatus = Object.fromEntries(order.stores.map((s) => [s.business, s.status]));
 
     return (
         <>
@@ -85,7 +86,11 @@ function OrderDetails({ order }) {
                                     >
                                         {titleCase(item.product)}
                                     </Link>
-                                    <p className="mt-0.5 truncate text-xs text-ink-faint">{titleCase(item.business)}</p>
+                                    <p className="mt-0.5 truncate text-xs text-ink-faint">
+                                        {titleCase(item.business)}
+                                        {/* stores ship separately, so say how far each one has got */}
+                                        {stores > 1 && ` · ${storeStatus[item.business]}`}
+                                    </p>
                                     <p className="mt-1 text-xs text-ink-soft tabular-nums">
                                         {item.quantity} × {formatMoney(item.price)}
                                     </p>
@@ -129,7 +134,8 @@ function OrderDetails({ order }) {
 
 /** Processing → Shipped → Delivered, with the steps reached so far filled in. */
 function Progress({ status }) {
-    const reached = STEPS.indexOf(status);
+    // a partially shipped order stays on the first step until every store has shipped
+    const reached = Math.max(STEPS.indexOf(status), 0);
     return (
         <ol className="mt-8 grid grid-cols-3 gap-2" aria-label="Order progress">
             {STEPS.map((step, i) => {

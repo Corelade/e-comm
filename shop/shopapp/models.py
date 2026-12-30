@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from django.db import models
+from django.db import models, transaction
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db.models import Q
@@ -70,6 +70,8 @@ class ProductItemMods(models.Model):
 
 
 ORDER_STATUSES = ["Processing", "Shipped", "Delivered"]
+# overall status of an order when only some of its stores have shipped; stores can't set this one
+PARTIALLY_SHIPPED = "Partially shipped"
 
 
 class Orders(models.Model):
@@ -77,12 +79,55 @@ class Orders(models.Model):
     user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
     time_placed = models.DateTimeField(auto_now_add=True)
     amount = models.FloatField(default=0)
-    status = models.CharField(max_length=32, default='Processing')
+    # overall status, worked out from each store's part of the order (see StoreOrder)
+    status = models.CharField(max_length=32, default='Processing', editable=False)
     discount_code = models.CharField(max_length=20, blank=True, default="")
+
+    def refresh_status(self):
+        "Recalculate the overall status from the store orders"
+        with transaction.atomic():
+            # lock the order, so two stores updating at once can't leave an out of date status behind
+            Orders.objects.select_for_update().get(pk=self.pk)
+            statuses = set(self.store_orders.values_list("status", flat=True))
+            if not statuses:
+                return
+            if len(statuses) == 1:
+                self.status = statuses.pop()
+            elif statuses == {"Shipped", "Delivered"}:
+                self.status = "Shipped"
+            else:
+                self.status = PARTIALLY_SHIPPED
+            self.save(update_fields=["status"])
+
+
+class StoreOrder(models.Model):
+    "One store's part of an order, with its own status and total"
+
+    order = models.ForeignKey(Orders, on_delete=models.PROTECT, related_name="store_orders")
+    business = models.ForeignKey(Business, on_delete=models.PROTECT, related_name="store_orders")
+    status = models.CharField(max_length=32, default="Processing")
+    # what the buyer paid this store (after any discount), and what the store's owner was credited
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["order", "business"], name="one_store_order_per_business")
+        ]
+
+    def __str__(self):
+        return f"{self.order.order_id} - {self.business.business_name} - {self.status}"
+
+    def save(self, *args, **kwargs):
+        adding = self._state.adding
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if not adding:  # a new order and its parts all start as Processing
+                self.order.refresh_status()
 
 
 class OrderItems(models.Model):
     order = models.ForeignKey(Orders, on_delete=models.DO_NOTHING)
+    store_order = models.ForeignKey(StoreOrder, on_delete=models.PROTECT, related_name="items")
     product = models.ForeignKey(ProductItem, on_delete=models.DO_NOTHING)
     quantity = models.IntegerField(blank=False, null=False)
     # unit price actually paid (after any discount), so later price changes don't rewrite history

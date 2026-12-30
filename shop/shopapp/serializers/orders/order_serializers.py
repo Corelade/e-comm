@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from shopapp.models import Orders, OrderItems, ProductItem, ORDER_STATUSES
+from shopapp.models import Orders, OrderItems, ProductItem, StoreOrder, ORDER_STATUSES
 from shopapp.utils import merge_payload
         
 PRODUCT_CACHE = "_order_products"
@@ -71,38 +71,45 @@ class OrderItemSerializer(serializers.ModelSerializer):
         fields = ["product", "product_id", "business", "quantity", "price"]
 
 
+class StoreStatusSerializer(serializers.ModelSerializer):
+    "How far one store has got with its part of an order"
+    business = serializers.CharField(source="business.business_name")
+
+    class Meta:
+        model = StoreOrder
+        fields = ["business", "status"]
+
+
 class MyOrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(source="orderitems_set", many=True)
+    stores = StoreStatusSerializer(source="store_orders", many=True)
 
     class Meta:
         model = Orders
-        fields = ["order_id", "amount", "time_placed", "status", "discount_code", "items"]
+        fields = ["order_id", "amount", "time_placed", "status", "discount_code", "items", "stores"]
 
 
 class BusinessOrderSerializer(serializers.ModelSerializer):
     "An order as one store sees it: only that store's items and their total"
-    customer = serializers.CharField(source="user.username")
-    email = serializers.CharField(source="user.email")
-    items = serializers.SerializerMethodField()
-    total = serializers.SerializerMethodField()
+    order_id = serializers.CharField(source="order.order_id")
+    time_placed = serializers.DateTimeField(source="order.time_placed")
+    discount_code = serializers.CharField(source="order.discount_code")
+    customer = serializers.CharField(source="order.user.username")
+    email = serializers.CharField(source="order.user.email")
+    items = OrderItemSerializer(many=True)
+    total = serializers.FloatField(source="amount")
 
     class Meta:
-        model = Orders
+        model = StoreOrder
         fields = ["order_id", "time_placed", "status", "discount_code", "customer", "email", "items", "total"]
-
-    # `business_items` is prefetched by the view, filtered to the store
-    def get_items(self, obj):
-        return OrderItemSerializer(obj.business_items, many=True).data
-
-    def get_total(self, obj):
-        return round(sum(item.quantity * item.price for item in obj.business_items), 2)
 
 
 class OrderStatusSerializer(serializers.ModelSerializer):
+    order_id = serializers.CharField(source="order.order_id", read_only=True)
+
     class Meta:
-        model = Orders
+        model = StoreOrder
         fields = ["order_id", "status"]
-        read_only_fields = ["order_id"]
 
     def validate_status(self, value):
         if value not in ORDER_STATUSES:

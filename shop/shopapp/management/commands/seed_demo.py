@@ -4,10 +4,12 @@ from datetime import timedelta
 from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.db.models import Q
 from django.utils.timezone import now
 
 from shopapp.models import (
-    User, Business, ProductItem, ProductItemMods, Orders, OrderItems, Discount, ForgotPasswordToken, Review,
+    User, Business, ProductItem, ProductItemMods, Orders, OrderItems, StoreOrder, Discount,
+    ForgotPasswordToken, Review,
 )
 from shopapp.ratings import deferred_ratings
 from shopapp.utils import generate_order_id
@@ -148,6 +150,7 @@ class Command(BaseCommand):
         # these foreign keys are DO_NOTHING, so remove the rows that point at demo data first
         OrderItems.objects.filter(order__user__in=users).delete()
         OrderItems.objects.filter(product__in=demo_products).delete()
+        StoreOrder.objects.filter(Q(order__user__in=users) | Q(business__owner__in=users)).delete()
         ProductItemMods.objects.filter(product__in=demo_products).delete()
         Orders.objects.filter(user__in=users).delete()
         ForgotPasswordToken.objects.filter(user__in=users).delete()
@@ -284,8 +287,25 @@ class Command(BaseCommand):
             order.time_placed = placed_at[order.order_id]
         Orders.objects.bulk_update(orders, ["time_placed"], batch_size=1000)
 
+        # each store's part of an order; the whole order shares one status, so they all start with it
+        amounts = {}
+        for order, item in order_items:
+            key = (order.pk, item.product.business_id)
+            amounts[key] = amounts.get(key, 0) + item.quantity * item.price
+        status_of = {order.pk: order.status for order in orders}
+        StoreOrder.objects.bulk_create([
+            StoreOrder(order_id=order_pk, business_id=business_id, status=status_of[order_pk], amount=round(amount, 2))
+            for (order_pk, business_id), amount in amounts.items()
+        ], batch_size=2000)
+        store_order_ids = {
+            (order_pk, business_id): pk
+            for pk, order_pk, business_id in StoreOrder.objects.filter(order__in=orders)
+            .values_list("pk", "order_id", "business_id")
+        }
+
         for order, item in order_items:
             item.order = order
+            item.store_order_id = store_order_ids[(order.pk, item.product.business_id)]
         OrderItems.objects.bulk_create([item for _, item in order_items], batch_size=2000)
         return orders, len(order_items)
 
