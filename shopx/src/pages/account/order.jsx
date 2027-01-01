@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Layout from "../templates/layout";
 import { Skeleton } from "../../components/loader/loader";
 import { ProductTile } from "../../components/product/product";
-import { useApiGet } from "../../lib/api";
-import { formatDate, formatMoney, STATUS_TONES, titleCase } from "../../lib/format";
+import Button from "../../components/buttons/button";
+import Modal from "../../components/admin/modal";
+import { api, errorMessage, useApiGet } from "../../lib/api";
+import { formatDate, formatMoney, REFUND_TONES, STATUS_TONES, titleCase } from "../../lib/format";
 
 const STEPS = ['Processing', 'Shipped', 'Delivered'];
 
@@ -38,14 +41,15 @@ export default function OrderPage() {
                         <Skeleton className="h-64" />
                     </div>
                 ) : (
-                    <OrderDetails order={order} />
+                    <OrderDetails order={order} onRefundRequested={reload} />
                 )}
             </section>
         </Layout>
     )
 }
 
-function OrderDetails({ order }) {
+function OrderDetails({ order, onRefundRequested }) {
+    const [refunding, setRefunding] = useState(null);  // item whose refund form is open
     const units = order.items.reduce((sum, i) => sum + i.quantity, 0);
     const stores = order.stores.length;
     const storeStatus = Object.fromEntries(order.stores.map((s) => [s.business, s.status]));
@@ -94,8 +98,26 @@ function OrderDetails({ order }) {
                                     <p className="mt-1 text-xs text-ink-soft tabular-nums">
                                         {item.quantity} × {formatMoney(item.price)}
                                     </p>
+                                    {item.refunds.length > 0 && (
+                                        <div className="mt-2 flex flex-wrap gap-1.5">
+                                            {item.refunds.map((r) => (
+                                                <Link
+                                                    key={r.refund_id}
+                                                    to="/account/refunds"
+                                                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${REFUND_TONES[r.status]}`}
+                                                >
+                                                    Refund of {r.quantity} {r.status.toLowerCase()}
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
-                                <span className="text-sm font-bold tabular-nums">{formatMoney(item.price * item.quantity)}</span>
+                                <div className="flex shrink-0 flex-col items-end gap-2">
+                                    <span className="text-sm font-bold tabular-nums">{formatMoney(item.price * item.quantity)}</span>
+                                    {item.refundable > 0 && (
+                                        <Button text="Request refund" variant="secondary" size="sm" block={false} onClick={() => setRefunding(item)} />
+                                    )}
+                                </div>
                             </li>
                         ))}
                     </ul>
@@ -128,7 +150,68 @@ function OrderDetails({ order }) {
                     )}
                 </aside>
             </div>
+
+            <Modal
+                open={refunding !== null}
+                title="Request a refund"
+                subtitle={refunding ? `${titleCase(refunding.product)} from ${titleCase(refunding.business)}` : ''}
+                onClose={() => setRefunding(null)}
+            >
+                {refunding && (
+                    <RefundForm item={refunding} onDone={() => { setRefunding(null); onRefundRequested(); }} />
+                )}
+            </Modal>
         </>
+    )
+}
+
+function RefundForm({ item, onDone }) {
+    const [quantity, setQuantity] = useState(item.refundable);
+    const [reason, setReason] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState(null);
+
+    const submit = async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        setError(null);
+        const result = await api('refunds/', { method: 'POST', body: { order_item: item.id, quantity, reason } });
+        setSaving(false);
+        if (result.ok) onDone();
+        else setError(errorMessage(result, 'Could not request this refund.'));
+    };
+
+    return (
+        <form onSubmit={submit} className="space-y-4 px-6 py-5">
+            {item.refundable > 1 && (
+                <label className="block text-sm font-semibold">
+                    How many?
+                    <select
+                        value={quantity}
+                        onChange={(e) => setQuantity(Number(e.target.value))}
+                        className="mt-1.5 block h-11 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal outline-none focus:border-brand-500 focus:shadow-ring"
+                    >
+                        {Array.from({ length: item.refundable }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                </label>
+            )}
+            <label className="block text-sm font-semibold">
+                Reason <span className="font-normal text-ink-faint">(optional)</span>
+                <textarea
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    maxLength={500}
+                    rows={3}
+                    placeholder="Tell the store what went wrong"
+                    className="mt-1.5 block w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm font-normal outline-none placeholder:text-ink-faint focus:border-brand-500 focus:shadow-ring"
+                />
+            </label>
+            <p className="text-xs text-ink-soft">
+                If the store accepts, <strong className="tabular-nums">{formatMoney(item.price * quantity)}</strong> goes back to your account balance.
+            </p>
+            {error && <p className="text-xs font-medium text-red-600" role="alert">{error}</p>}
+            <Button text="Send request" type="submit" loading={saving} />
+        </form>
     )
 }
 

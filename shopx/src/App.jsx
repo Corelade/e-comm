@@ -14,6 +14,7 @@ import PageNotFound from './pages/404_page/404'
 import CartPage from './pages/cart/cart'
 import AccountPage from './pages/account/account'
 import OrderPage from './pages/account/order'
+import RefundsPage from './pages/account/refunds'
 import ProductPage from './pages/product/product'
 import WishlistPage from './pages/wishlist/wishlist'
 
@@ -28,6 +29,7 @@ function App() {
           <Route path='cart' element={<CartPage />} />
           <Route path='account' element={<AccountPage />} />
           <Route path='account/orders/:orderId' element={<OrderPage />} />
+          <Route path='account/refunds' element={<RefundsPage />} />
           <Route path='login' element={<Login />} />
           <Route path='register' element={<Register />} />
           <Route path='forgot-password' element={<ForgotPasswordPage />} />

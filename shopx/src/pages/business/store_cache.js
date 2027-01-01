@@ -17,6 +17,7 @@ export const prefetchPaths = (store) => [
     `admin_store/${store}/reports?days=14`,         // dashboard
     `admin_store/${store}/orders?page_size=5`,      // dashboard
     `admin_store/${store}/orders?page=1&page_size=25`,
+    `admin_store/${store}/refunds?page=1&page_size=25`,
     `admin_store/${store}/customers`,
     `admin_store/${store}/reports?days=30`,
     `admin_store/${store}/discounts`,

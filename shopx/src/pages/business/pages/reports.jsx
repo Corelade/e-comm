@@ -31,7 +31,7 @@ export default function Reports() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <StatCard title="Revenue" figure={loading ? '…' : formatMoney(report?.revenue)} note={`last ${days} days`} icon={<ChartIcon />} />
+                <StatCard title="Revenue" figure={loading ? '…' : formatMoney(report?.revenue)} note={`last ${days} days, after refunds`} icon={<ChartIcon />} />
                 <StatCard title="Orders" figure={loading ? '…' : (report?.orders ?? 0).toLocaleString()} note={`${report?.units ?? 0} units sold`} icon={<ChartIcon />} />
                 <StatCard title="Average order" figure={loading ? '…' : formatMoney(report?.average_order)} note="your items only" icon={<ChartIcon />} />
                 <StatCard title="Customers" figure={loading ? '…' : (report?.customers ?? 0).toLocaleString()} note="bought in this period" icon={<ChartIcon />} />

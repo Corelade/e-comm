@@ -87,7 +87,7 @@ export default function Orders({ query = '' }) {
         <div className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard title="Orders" figure={(summary.orders ?? 0).toLocaleString()} note="all time" icon={<BagIcon />} />
-                <StatCard title="Revenue" figure={formatMoney(summary.revenue)} note="from your items" icon={<BagIcon />} />
+                <StatCard title="Revenue" figure={formatMoney(summary.revenue)} note="after refunds" icon={<BagIcon />} />
                 <StatCard
                     title="To process"
                     figure={processing.toLocaleString()}

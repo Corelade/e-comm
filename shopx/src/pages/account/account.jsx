@@ -37,11 +37,16 @@ export default function AccountPage() {
                     <Wallet balance={Number(user?.account_balance) || 0} />
 
                     <section className="card overflow-hidden">
-                        <div className="border-b border-line px-5 py-4">
-                            <h2 className="text-sm font-bold">Order history</h2>
-                            <p className="mt-0.5 text-xs text-ink-faint">
-                                {loading && !data ? 'Loading…' : `${total.toLocaleString()} ${total === 1 ? 'order' : 'orders'}`}
-                            </p>
+                        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+                            <div>
+                                <h2 className="text-sm font-bold">Order history</h2>
+                                <p className="mt-0.5 text-xs text-ink-faint">
+                                    {loading && !data ? 'Loading…' : `${total.toLocaleString()} ${total === 1 ? 'order' : 'orders'}`}
+                                </p>
+                            </div>
+                            <Link to="/account/refunds" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
+                                Refund history →
+                            </Link>
                         </div>
 
                         {error ? (

@@ -6,7 +6,7 @@ import { initialsOf } from '../../lib/format';
 
 const NAV = [
     { group: 'Overview', items: ['Dashboard'] },
-    { group: 'Store', items: ['Products', 'Orders', 'Customers'] },
+    { group: 'Store', items: ['Products', 'Orders', 'Refunds', 'Customers'] },
     { group: 'Insights', items: ['Reports', 'Discounts'] },
 ];
 
@@ -24,6 +24,11 @@ const ICONS = {
     Products: (
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.6" stroke="currentColor" className="size-5">
             <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 7.5 12 3 3.75 7.5m16.5 0L12 12m8.25-4.5v9L12 21m0-9L3.75 7.5M12 12v9M3.75 7.5v9L12 21" />
+        </svg>
+    ),
+    Refunds: (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.6" stroke="currentColor" className="size-5">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
         </svg>
     ),
     Customers: (

@@ -47,7 +47,7 @@ function SiteFooter() {
         ? [['Store dashboard', `/mystore_admin/${storeName}/dashboard`], ['Orders', `/mystore_admin/${storeName}/orders`], ['Products', `/mystore_admin/${storeName}/products`]]
         : [['Open a store', '/mystore_admin/create-business'], ['Seller guide', '/'], ['Pricing', '/']];
     const accountLinks = is_authenticated
-        ? [['Orders & balance', '/account'], ['Wishlist', '/wishlist'], ['Cart', '/cart']]
+        ? [['Orders & balance', '/account'], ['Refunds', '/account/refunds'], ['Wishlist', '/wishlist'], ['Cart', '/cart']]
         : [['Log in', '/login'], ['Create account', '/register'], ['Reset password', '/forgot-password']];
 
     return (
