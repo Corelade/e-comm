@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from shopapp.models import Orders, OrderItems, ProductItem, StoreOrder, ORDER_STATUSES
+from shopapp.models import Orders, OrderItems, ProductItem, StoreOrder, Refunds, ORDER_STATUSES
 from shopapp.utils import merge_payload
         
 PRODUCT_CACHE = "_order_products"
@@ -71,6 +71,21 @@ class OrderItemSerializer(serializers.ModelSerializer):
         fields = ["product", "product_id", "business", "quantity", "price"]
 
 
+class ItemRefundSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Refunds
+        fields = ["refund_id", "quantity", "status"]
+
+
+class MyOrderItemSerializer(OrderItemSerializer):
+    "An item as its buyer sees it: with its refunds, and how many units can still be refunded"
+    refunds = ItemRefundSerializer(many=True)
+    refundable = serializers.IntegerField(source="refundable_quantity")
+
+    class Meta(OrderItemSerializer.Meta):
+        fields = ["id", *OrderItemSerializer.Meta.fields, "refunds", "refundable"]
+
+
 class StoreStatusSerializer(serializers.ModelSerializer):
     "How far one store has got with its part of an order"
     business = serializers.CharField(source="business.business_name")
@@ -81,7 +96,7 @@ class StoreStatusSerializer(serializers.ModelSerializer):
 
 
 class MyOrderSerializer(serializers.ModelSerializer):
-    items = OrderItemSerializer(source="orderitems_set", many=True)
+    items = MyOrderItemSerializer(source="orderitems_set", many=True)
     stores = StoreStatusSerializer(source="store_orders", many=True)
 
     class Meta:

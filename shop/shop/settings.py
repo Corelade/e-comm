@@ -16,7 +16,6 @@ import environ, os
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
 
-
 env = environ.Env()
 environ.Env.read_env()
 
@@ -156,7 +155,9 @@ STATIC_URL = "static/"
 # CORS_ALLOW_ALL_ORIGINS = True
 # comma separated full origins (scheme + host, no trailing slash),
 # e.g. CORS_ALLOWED_ORIGINS=https://shop.example.com,https://www.shop.example.com
-CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
+CORS_ALLOWED_ORIGINS = env.list(
+    "CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"]
+)
 
 CORS_ALLOW_HEADERS = [
     # "reactkey",
@@ -190,10 +191,8 @@ sentry_sdk.init(
     # see https://docs.sentry.io/platforms/python/data-management/data-collected/
     # data_collection={"user_info": False},
     # Fraction of requests traced; kept low so constant simulator traffic
-
     # Error monitoring: capture 100% of errors
     sample_rate=0.1,
-
     # Performance monitoring: capture some/all of transactions
     traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.1),
 )
