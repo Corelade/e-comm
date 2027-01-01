@@ -31,7 +31,7 @@ def store_snapshot(business):
     lines += [
         "",
         "Last 30 days:",
-        f"- revenue ${report['revenue']}, {report['orders']} orders, {report['units']} units, "
+        f"- revenue after refunds ${report['revenue']}, {report['orders']} orders, {report['units']} units, "
         f"{report['customers']} customers, average order ${report['average_order']}",
         "- daily revenue: " + ", ".join(f"{d['day']}=${d['revenue']}" for d in report["daily"]),
         "- top products: "

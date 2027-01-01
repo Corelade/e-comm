@@ -6,6 +6,7 @@ import { RefreshButton, StoreCacheProvider } from "./store_cache_ui";
 import Dashboard, { Panel, PanelEmpty } from "./pages/dashboard";
 import Products from "./pages/products";
 import Orders from "./pages/orders";
+import Refunds from "./pages/refunds";
 import Customers from "./pages/customers";
 import Reports from "./pages/reports";
 import Discounts from "./pages/discounts";
@@ -79,6 +80,8 @@ function StorePage() {
                 />
             ) : pageName === 'orders' ? (
                 <Orders query={search} />
+            ) : pageName === 'refunds' ? (
+                <Refunds />
             ) : pageName === 'customers' ? (
                 <Customers query={search} />
             ) : pageName === 'reports' ? (

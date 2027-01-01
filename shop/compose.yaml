@@ -61,6 +61,8 @@ services:
     #   test: ["CMD", "mysqladmin",  "ping", "-h", "localhost"]
   redis:
     image: redis:7
+    volumes:
+      - redis_data:/data
 
   django-app:
     build: .
@@ -119,4 +121,8 @@ services:
       - shop/.env
 
 volumes:
-  mysql_data:
+  mysql_data: 
+    name: shop_mysql_data
+
+  redis_data:
+    name: shop_redis_data

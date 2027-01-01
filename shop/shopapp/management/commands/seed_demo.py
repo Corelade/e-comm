@@ -9,7 +9,7 @@ from django.utils.timezone import now
 
 from shopapp.models import (
     User, Business, ProductItem, ProductItemMods, Orders, OrderItems, StoreOrder, Discount,
-    ForgotPasswordToken, Review,
+    ForgotPasswordToken, Review, Refunds,
 )
 from shopapp.ratings import deferred_ratings
 from shopapp.utils import generate_order_id
@@ -148,6 +148,7 @@ class Command(BaseCommand):
             return 0
         demo_products = ProductItem.objects.filter(business__owner__in=users)
         # these foreign keys are DO_NOTHING, so remove the rows that point at demo data first
+        Refunds.objects.filter(Q(user__in=users) | Q(business__owner__in=users)).delete()
         OrderItems.objects.filter(order__user__in=users).delete()
         OrderItems.objects.filter(product__in=demo_products).delete()
         StoreOrder.objects.filter(Q(order__user__in=users) | Q(business__owner__in=users)).delete()

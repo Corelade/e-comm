@@ -22,7 +22,6 @@ from rest_framework import (
     permissions,
     generics,
     serializers,
-    permissions,
     status,
 )
 from rest_framework.permissions import SAFE_METHODS
@@ -52,8 +51,13 @@ from shopapp.serializers.orders.order_serializers import (
     BusinessOrderSerializer,
     OrderStatusSerializer,
 )
+from shopapp.serializers.refunds.refund_serializer import (
+    CreateRefundSerializer,
+    RefundSerializer,
+    BusinessRefundSerializer,
+)
 from shopapp.serializers.discounts.discount_serializer import DiscountSerializer
-from shopapp.reports import build_report, build_customers, REVENUE
+from shopapp.reports import build_report, build_customers, money, sold_items, REVENUE
 from shopapp.ai import ask_store_assistant
 from django.conf import settings
 from django.db.models import Q, Sum, Min, Count
@@ -763,7 +767,9 @@ class MyOrdersView(generics.ListAPIView):
     def get_queryset(self):
         return (
             Orders.objects.filter(user=self.request.user)
-            .prefetch_related("orderitems_set__product__business", "store_orders__business")
+            .prefetch_related(
+                "orderitems_set__product__business", "orderitems_set__refunds", "store_orders__business"
+            )
             .order_by("-time_placed")
         )
 
@@ -777,7 +783,7 @@ class MyOrderDetailView(generics.RetrieveAPIView):
 
     def get_queryset(self):
         return Orders.objects.filter(user=self.request.user).prefetch_related(
-            "orderitems_set__product__business", "store_orders__business"
+            "orderitems_set__product__business", "orderitems_set__refunds", "store_orders__business"
         )
 
 
@@ -874,11 +880,10 @@ class BusinessOrdersView(BusinessMixin, generics.ListAPIView):
 
     def get_summary(self):
         business = self.get_business()
-        items = OrderItems.objects.filter(product__business=business)
         orders = StoreOrder.objects.filter(business=business)
         summary = {
             "orders": orders.count(),
-            "revenue": round(items.aggregate(total=REVENUE)["total"] or 0, 2),
+            "revenue": money(sold_items(business).aggregate(total=REVENUE)["total"]),
         }
         for name in ORDER_STATUSES:
             summary[name.lower()] = orders.filter(status=name).count()
@@ -968,3 +973,96 @@ class StoreAssistantView(BusinessMixin, APIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
         return Response({"answer": answer})
+
+
+class MyRefundsView(generics.ListCreateAPIView):
+    "The logged in buyer's refund history, newest first. POST {order_item, quantity, reason?} to request one"
+
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = StandardPagination
+
+    def get_serializer_class(self):
+        return CreateRefundSerializer if self.request.method == "POST" else RefundSerializer
+
+    def get_queryset(self):
+        return (
+            Refunds.objects.filter(user=self.request.user)
+            .select_related("business", "order_item__product", "order_item__order")
+            .order_by("-created_at", "-pk")
+        )
+
+
+class BusinessRefundsView(BusinessMixin, generics.ListAPIView):
+    """
+    Paginated refund requests for one store. ?status=Pending
+    The response also carries a `summary` of all the store's refunds for the stat cards.
+    """
+
+    permission_classes = [permissions.IsAuthenticated, IsBusinessOwner]
+    serializer_class = BusinessRefundSerializer
+    pagination_class = StandardPagination
+
+    def get_queryset(self):
+        refunds = Refunds.objects.filter(business=self.get_business())
+        status_filter = self.request.query_params.get("status")
+        if status_filter:
+            refunds = refunds.filter(status=status_filter)
+        return refunds.select_related(
+            "user", "business", "order_item__product", "order_item__order"
+        ).order_by("-created_at", "-pk")
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        refunds = Refunds.objects.filter(business=self.get_business())
+        summary = {name.lower(): refunds.filter(status=name).count() for name, _ in Refunds.STATUSES}
+        summary["refunded"] = refunds.filter(status=Refunds.ACCEPTED).aggregate(total=Sum("amount"))["total"] or 0
+        response.data["summary"] = summary
+        return response
+
+
+class BusinessRefundDetailView(BusinessMixin, APIView):
+    "The store's decision on a refund request: PATCH {status: Accepted | Rejected}. It can only be made once"
+
+    permission_classes = [permissions.IsAuthenticated, IsBusinessOwner]
+
+    def patch(self, request, business_name, refund_id):
+        decision = request.data.get("status")
+        if decision not in (Refunds.ACCEPTED, Refunds.REJECTED):
+            raise ValidationError({"detail": "Status must be Accepted or Rejected"})
+
+        with transaction.atomic():
+            # locked, so a double click can't pay the buyer twice
+            refund = get_object_or_404(
+                Refunds.objects.select_for_update(), business=self.get_business(), refund_id=refund_id
+            )
+            if refund.status != Refunds.PENDING:
+                raise ValidationError({"detail": f"This refund was already {refund.status.lower()}"})
+
+            if decision == Refunds.ACCEPTED:
+                self.move_money(refund)
+
+            refund.status = decision
+            refund.resolved_at = now()
+            refund.save(update_fields=["status", "resolved_at"])
+
+        return Response(BusinessRefundSerializer(refund).data)
+
+    def move_money(self, refund):
+        "Take the refund from the seller and give it to the buyer. Call inside a transaction"
+        # pk order, like checkout, so the two can't deadlock
+        accounts = {
+            u.pk: u
+            for u in User.objects.select_for_update()
+            .filter(pk__in=[refund.user_id, refund.business.owner_id])
+            .order_by("pk")
+        }
+        seller = accounts[refund.business.owner_id]
+        buyer = accounts[refund.user_id]
+        if seller.account_balance < refund.amount:
+            raise ValidationError(
+                {"detail": "Your account balance is too low to pay this refund. Add funds and try again"}
+            )
+        seller.account_balance -= refund.amount
+        seller.save(update_fields=["account_balance"])
+        buyer.account_balance += refund.amount
+        buyer.save(update_fields=["account_balance"])

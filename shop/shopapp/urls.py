@@ -38,6 +38,16 @@ urlpatterns = [
         name="business-order-status",
     ),
     path(
+        "admin_store/<str:business_name>/refunds",
+        views.BusinessRefundsView.as_view(),
+        name="business-refunds",
+    ),
+    path(
+        "admin_store/<str:business_name>/refunds/<str:refund_id>",
+        views.BusinessRefundDetailView.as_view(),
+        name="business-refund-detail",
+    ),
+    path(
         "admin_store/<str:business_name>/customers",
         views.BusinessCustomersView.as_view(),
         name="business-customers",
@@ -67,6 +77,7 @@ urlpatterns = [
     path("products/<int:pk>/reviews", views.ProductReviewsView.as_view(), name="product-reviews"),
     path("orders/", views.MyOrdersView.as_view(), name="my-orders"),
     path("orders/<str:order_id>", views.MyOrderDetailView.as_view(), name="my-order-detail"),
+    path("refunds/", views.MyRefundsView.as_view(), name="my-refunds"),
     path("wishlist/", views.WishlistView.as_view(), name="wishlist"),
     path("wishlist/<int:pk>", views.WishlistItemView.as_view(), name="wishlist-item"),
     path("account/top-up", views.TopUpView.as_view(), name="top-up"),

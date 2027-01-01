@@ -62,3 +62,10 @@ export const STATUS_TONES = {
     Shipped: 'bg-brand-50 text-brand-700',
     Delivered: 'bg-emerald-50 text-emerald-700',
 };
+
+/** Badge colours for a refund's status, shared by the buyer and seller pages. */
+export const REFUND_TONES = {
+    Pending: 'bg-accent-50 text-accent-600',
+    Accepted: 'bg-emerald-50 text-emerald-700',
+    Rejected: 'bg-red-50 text-red-700',
+};

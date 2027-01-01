@@ -133,6 +133,12 @@ class OrderItems(models.Model):
     # unit price actually paid (after any discount), so later price changes don't rewrite history
     price = models.FloatField(default=0)
 
+    def refundable_quantity(self):
+        "Units not already refunded or waiting on the seller. Rejected requests don't count"
+        # summed in Python so lists that prefetch `refunds` don't run a query per item
+        used = sum(r.quantity for r in self.refunds.all() if r.status != Refunds.REJECTED)
+        return max(self.quantity - used, 0)
+
 
 class FailedOrder(models.Model):
     "A checkout that was refused. Kept apart from Orders so reports and order lists only ever see real purchases"
@@ -209,3 +215,27 @@ class Wishlist(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["user", "product"], name="unique_wishlist_item")
         ]
+
+
+class Refunds(models.Model):
+    "A buyer's request for their money back on one item of an order. The item's store accepts or rejects it"
+
+    PENDING = "Pending"
+    ACCEPTED = "Accepted"
+    REJECTED = "Rejected"
+    STATUSES = [(PENDING, "Pending"), (ACCEPTED, "Accepted"), (REJECTED, "Rejected")]
+
+    refund_id = models.CharField(max_length=10, unique=True)
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING, related_name="refunds")
+    business = models.ForeignKey(Business, on_delete=models.PROTECT, related_name="refunds")
+    order_item = models.ForeignKey(OrderItems, on_delete=models.PROTECT, related_name="refunds")
+    quantity = models.IntegerField(validators=[MinValueValidator(1)])
+    # what moves from the seller to the buyer if accepted: quantity x the unit price actually paid
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(max_length=10, choices=STATUSES, default=PENDING)
+    reason = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)  # when the seller accepted or rejected it
+
+    def __str__(self):
+        return f"{self.refund_id} - {self.status}"
