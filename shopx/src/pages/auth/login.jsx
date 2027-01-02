@@ -4,6 +4,8 @@ import Button from "../../components/buttons/button";
 import InputField from "../../components/inputs/input";
 import AuthPage, { AuthCard } from "./auth_template";
 import google from '../../assets/google_icon.svg'
+import { useNavigate } from 'react-router-dom'
+
 
 export default function Login() {
     const [loading, setLoading] = useState(false);
@@ -14,6 +16,8 @@ export default function Login() {
     const [disabled, setDisabled] = useState(true);
     const [checked, setChecked] = useState(false);
     const [errorMessage, setErrorMessage] = useState(null)
+
+    const navigate = useNavigate()
 
     const handleTextChange = (e, type) => {
         const val = e.target.value;
@@ -37,7 +41,8 @@ export default function Login() {
             const data = await response.json();
             if (response.ok) {
                 localStorage.setItem('authToken', data.token)
-                window.location.href = '/'
+                // window.location.href = '/'
+                navigate('/')
             } else {
                 setErrorMessage(data['message'])
             }
