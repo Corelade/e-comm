@@ -9,6 +9,6 @@ export default defineConfig({
     react(),
     tailwindcss()
   ],
-  // base: "/openmarket/",
-  // build: { outDir: 'dist' },
+  base: "/openmarket/",
+  build: { outDir: 'dist' },
 })
