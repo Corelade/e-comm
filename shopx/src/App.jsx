@@ -21,7 +21,8 @@ import WishlistPage from './pages/wishlist/wishlist'
 function App() {
   return (
     <Provider store={store}>
-      <BrowserRouter basename="/openmarket">
+      {/* <BrowserRouter basename="/openmarket"> */}
+      <BrowserRouter>
         <Routes>
           <Route path='/' element={<Home />} />
           <Route path='product/:productId' element={<ProductPage />} />
