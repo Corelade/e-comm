@@ -8,6 +8,20 @@
   # skip the build when a push changes nothing in shopx/ (e.g. backend-only commits)
   ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
 
+# The app lives under /openmarket/; nothing is published at the bare root.
+# `force` so a stale dist/index.html from an older local build can't shadow this.
+[[redirects]]
+  from = "/"
+  to = "/openmarket/"
+  status = 302
+  force = true
+
+# SPA fallback so client-side routes such as openmarket/ edit resolve.
+[[redirects]]
+  from = "/openmarket/*"
+  to = "/openmarket/index.html"
+  status = 200
+
 [build.environment]
   NODE_VERSION = "22"
 
